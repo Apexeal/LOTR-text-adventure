@@ -1,0 +1,6 @@
+{
+  "name": "Annals of the Second Age",
+  "description": "A text-driven Middle-earth Second Age RPG and living-world grand-strategy sandbox by APEXEAL Studios.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

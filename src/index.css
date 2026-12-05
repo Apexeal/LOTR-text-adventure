@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --bg-canvas: #11100e;
+    --bg-surface: #181613;
+    --bg-elevated: #201d19;
+    --border-hairline: #2e2923;
+    --border-strong: #463e34;
+    --text-primary: #eae3d5;
+    --text-secondary: #b0a798;
+    --text-muted: #7d7569;
+    --accent-bronze: #c29958;
+    --accent-bronze-hover: #d4ad6c;
+    --accent-crimson: #a43b34;
+    --accent-moss: #527354;
+  }
+
+  html {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: "Source Serif 4", Georgia, serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+  }
+}
+
+.font-display {
+  font-family: "Cinzel", Georgia, serif;
+}
+
+.font-prose {
+  font-family: "Source Serif 4", Georgia, serif;
+}
+
+.font-data {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom subtle scrollbars for journal and panels */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #141210;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #353029;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #4b4339;
+}
