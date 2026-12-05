@@ -3,14 +3,16 @@ import { SaveSlotMetadata } from '../types/worldState';
 
 interface TitleScreenProps {
   existingSaves: SaveSlotMetadata[];
+  loadError: string | null;
   onStartNew: () => void;
   onContinueLatest: () => void;
   onLoadSlot: (slotId: string) => void;
-  onImportJson: (jsonText: string) => boolean;
+  onImportJson: (jsonText: string) => { ok: boolean; error?: string };
 }
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
   existingSaves,
+  loadError,
   onStartNew,
   onContinueLatest,
   onLoadSlot,
@@ -26,8 +28,8 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
     const reader = new FileReader();
     reader.onload = () => {
       const text = typeof reader.result === 'string' ? reader.result : '';
-      const ok = onImportJson(text);
-      setImportError(ok ? null : 'The selected file is not a valid Second Age chronicle archive.');
+      const res = onImportJson(text);
+      setImportError(res.ok ? null : (res.error ?? 'The selected file is not a valid Second Age chronicle archive.'));
     };
     reader.readAsText(file);
   };
@@ -92,8 +94,10 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 />
               </div>
 
-              {importError && (
-                <p className="text-sm text-[#d9776c]">{importError}</p>
+              {(importError || loadError) && (
+                <p role="alert" className="border border-[#a43b34]/70 bg-[#1c1412] px-3.5 py-2.5 text-sm text-[#e6b3ad]">
+                  {importError ?? loadError}
+                </p>
               )}
 
               {existingSaves.length > 0 && (

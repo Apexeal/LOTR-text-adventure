@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { exportWorldAsJson } from '../systems/saveLoadSystem';
+import { exportWorldAsJson, LoadWorldResult } from '../systems/saveLoadSystem';
 import { SaveSlotMetadata, WorldState } from '../types/worldState';
 
 interface SaveLoadPanelProps {
@@ -7,9 +7,9 @@ interface SaveLoadPanelProps {
   slots: SaveSlotMetadata[];
   onSaveNewSlot: (label: string) => void;
   onOverwriteSlot: (slotId: string, label: string) => void;
-  onLoadSlot: (slotId: string) => void;
+  onLoadSlot: (slotId: string) => LoadWorldResult;
   onDeleteSlot: (slotId: string) => void;
-  onImportJson: (jsonText: string) => boolean;
+  onImportJson: (jsonText: string) => LoadWorldResult;
   onStartFreshChronicle: () => void;
 }
 
@@ -26,13 +26,15 @@ export const SaveLoadPanel: React.FC<SaveLoadPanelProps> = ({
   const [slotLabel, setSlotLabel] = useState(
     `${world.player.name} — ${world.tiles[world.playerTileId]?.name ?? 'Middle-earth'}`
   );
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<{ text: string; isError?: boolean } | null>(
+    null
+  );
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleSaveNew = (e: React.FormEvent) => {
     e.preventDefault();
     onSaveNewSlot(slotLabel);
-    setStatusMessage('Full world state inscribed to new archive slot.');
+    setStatusMessage({ text: 'Full world state inscribed to new archive slot.' });
   };
 
   const handleDownloadJson = () => {
@@ -44,7 +46,7 @@ export const SaveLoadPanel: React.FC<SaveLoadPanelProps> = ({
     link.download = `second-age-${world.player.name.toLowerCase().replace(/\s+/g, '-')}.json`;
     link.click();
     URL.revokeObjectURL(url);
-    setStatusMessage('World chronicle archive exported as JSON.');
+    setStatusMessage({ text: 'World chronicle archive exported as JSON.' });
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -53,12 +55,16 @@ export const SaveLoadPanel: React.FC<SaveLoadPanelProps> = ({
     const reader = new FileReader();
     reader.onload = () => {
       const text = typeof reader.result === 'string' ? reader.result : '';
-      const ok = onImportJson(text);
-      setStatusMessage(
-        ok
-          ? 'Imported world archive and restored simulation state.'
-          : 'Import failed: invalid archive file.'
-      );
+      const res = onImportJson(text);
+      if (res.ok) {
+        setStatusMessage({
+          text: res.migratedFrom
+            ? `Imported archive (migrated from schema v${res.migratedFrom}) and restored simulation state.`
+            : 'Imported world archive and restored simulation state.',
+        });
+      } else {
+        setStatusMessage({ text: res.error, isError: true });
+      }
     };
     reader.readAsText(file);
   };
@@ -111,8 +117,15 @@ export const SaveLoadPanel: React.FC<SaveLoadPanelProps> = ({
       </div>
 
       {statusMessage && (
-        <div className="border border-[#c29958]/60 bg-[#1a1712] px-4 py-3 text-sm text-[#eae3d5]">
-          {statusMessage}
+        <div
+          role={statusMessage.isError ? 'alert' : 'status'}
+          className={`border px-4 py-3 text-sm ${
+            statusMessage.isError
+              ? 'border-[#a43b34] bg-[#1c1412] text-[#e6b3ad]'
+              : 'border-[#c29958]/60 bg-[#1a1712] text-[#eae3d5]'
+          }`}
+        >
+          {statusMessage.text}
         </div>
       )}
 
@@ -169,8 +182,16 @@ export const SaveLoadPanel: React.FC<SaveLoadPanelProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      onLoadSlot(slot.slotId);
-                      setStatusMessage(`Loaded archive "${slot.label}".`);
+                      const res = onLoadSlot(slot.slotId);
+                      if (res.ok) {
+                        setStatusMessage({
+                          text: res.migratedFrom
+                            ? `Loaded archive "${slot.label}" (migrated from schema v${res.migratedFrom}).`
+                            : `Loaded archive "${slot.label}".`,
+                        });
+                      } else {
+                        setStatusMessage({ text: res.error, isError: true });
+                      }
                     }}
                     className="border border-[#c29958]/70 px-3.5 py-1.5 text-xs text-[#eae3d5] hover:border-[#c29958] cursor-pointer"
                   >
@@ -181,7 +202,7 @@ export const SaveLoadPanel: React.FC<SaveLoadPanelProps> = ({
                       type="button"
                       onClick={() => {
                         onOverwriteSlot(slot.slotId, slot.label);
-                        setStatusMessage(`Updated archive "${slot.label}".`);
+                        setStatusMessage({ text: `Updated archive "${slot.label}".` });
                       }}
                       className="border border-[#463e34] px-3.5 py-1.5 text-xs text-[#b0a798] hover:border-[#c29958] hover:text-[#eae3d5] cursor-pointer"
                     >

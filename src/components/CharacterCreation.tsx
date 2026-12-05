@@ -3,14 +3,18 @@ import { ALLEGIANCES, ATTRIBUTE_LABELS, ORIGINS, RACES, SKILL_LABELS } from '../
 import { INITIAL_TILES } from '../data/worldSeed';
 import { ITEMS } from '../data/items';
 import { BaseAttributeId, RaceId } from '../types/character';
-import { CharacterCreationInput, formatModifier, getAttributeModifier } from '../systems/characterSystem';
+import {
+  ATTRIBUTE_POINT_BUDGET,
+  CharacterCreationInput,
+  formatModifier,
+  getAttributeModifier,
+  validateCharacterCreationInput,
+} from '../systems/characterSystem';
 
 interface CharacterCreationProps {
   onCancel: () => void;
   onComplete: (input: CharacterCreationInput) => void;
 }
-
-const MAX_BONUS_POINTS = 6;
 
 export const CharacterCreation: React.FC<CharacterCreationProps> = ({
   onCancel,
@@ -23,6 +27,7 @@ export const CharacterCreation: React.FC<CharacterCreationProps> = ({
   const [startTileId, setStartTileId] = useState<string>('grey_havens');
   const [ageYears, setAgeYears] = useState<number>(28);
   const [pointsSpent, setPointsSpent] = useState<Partial<Record<BaseAttributeId, number>>>({});
+  const [validationErrors, setValidationErrors] = useState<string[]>([]);
 
   const race = RACES[raceId];
 
@@ -58,7 +63,7 @@ export const CharacterCreation: React.FC<CharacterCreationProps> = ({
     availableStartTiles.find((t) => t.id === startTileId) ?? availableStartTiles[0];
 
   const totalSpent = Object.values(pointsSpent).reduce((sum, v) => sum + (v ?? 0), 0);
-  const remainingPoints = MAX_BONUS_POINTS - totalSpent;
+  const remainingPoints = ATTRIBUTE_POINT_BUDGET - totalSpent;
 
   const handleSelectRace = (nextRaceId: RaceId) => {
     const nextRace = RACES[nextRaceId];
@@ -89,6 +94,7 @@ export const CharacterCreation: React.FC<CharacterCreationProps> = ({
       istari: 'Alatar the Grey',
     };
     setName(defaultNames[nextRaceId]);
+    setValidationErrors([]);
   };
 
   const handleSelectOrigin = (nextOriginId: string) => {
@@ -99,6 +105,7 @@ export const CharacterCreation: React.FC<CharacterCreationProps> = ({
     if (nextOrigin.preferredAllegianceIds[0]) {
       setAllegianceId(nextOrigin.preferredAllegianceIds[0]);
     }
+    setValidationErrors([]);
   };
 
   const adjustAttribute = (attr: BaseAttributeId, delta: number) => {
@@ -115,6 +122,7 @@ export const CharacterCreation: React.FC<CharacterCreationProps> = ({
       ...prev,
       [attr]: next,
     }));
+    setValidationErrors([]);
   };
 
   const computeFinalAttr = (attr: BaseAttributeId) =>
@@ -127,15 +135,24 @@ export const CharacterCreation: React.FC<CharacterCreationProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onComplete({
-      name: name.trim() || 'Unnamed Wanderer',
+    const candidate: CharacterCreationInput = {
+      name: name.trim(),
       raceId,
       originId: selectedOrigin.id,
       allegianceId: selectedAllegiance.id,
       startTileId: activeStartTile.id,
       ageYears,
       attributePointsSpent: pointsSpent,
-    });
+    };
+
+    const result = validateCharacterCreationInput(candidate);
+    if (!result.valid) {
+      setValidationErrors(result.errors);
+      return;
+    }
+
+    setValidationErrors([]);
+    onComplete(candidate);
   };
 
   return (
@@ -169,6 +186,22 @@ export const CharacterCreation: React.FC<CharacterCreationProps> = ({
             </button>
           </div>
         </div>
+
+        {validationErrors.length > 0 && (
+          <div
+            role="alert"
+            className="border border-[#a43b34] bg-[#1c1412] px-5 py-4 text-sm text-[#e6b3ad] space-y-1"
+          >
+            <div className="font-semibold text-[#eae3d5]">
+              Character registration rejected:
+            </div>
+            <ul className="space-y-1 text-xs">
+              {validationErrors.map((err) => (
+                <li key={err}>· {err}</li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {/* Step 1: Race Selection */}
         <section className="space-y-4">

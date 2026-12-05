@@ -170,9 +170,7 @@ export const RACES: Record<RaceId, RaceDefinition> = {
       'Deep-Delver Instinct: Reduced peril and richer finds in mountains, hills, and ancient ruins.',
       'Forge-Mastery: Bonus to craft, equipment upkeep, and mineral trade appraisal.',
     ],
-    skillAffinities: ['craft', 'blades', 'endurance' as never, 'tactics'].filter(
-      (s): s is SkillId => s in SKILL_LABELS
-    ),
+    skillAffinities: ['craft', 'blades', 'survival', 'tactics'],
     dietAndRestNote: 'Hearty rations preferred; sustains forced marches through mountain passes.',
   },
   orc: {

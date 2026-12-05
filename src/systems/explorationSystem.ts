@@ -16,15 +16,14 @@ import { WorldTile } from '../types/geography';
 import { WorldState } from '../types/worldState';
 import {
   applyYearsPassedToCharacter,
-  buildNewCharacter,
   CharacterCreationInput,
+  createValidatedCharacter,
   performSkillCheck,
 } from './characterSystem';
 import { simulateWorldTimePassage } from './factionSimulation';
 import { getAvailableRoutes, getNeighborTileIds } from './geographySystem';
 import {
   addItemToInventory,
-  autoEquipStartingGear,
   calculateCarryCapacity,
   calculateCarryWeight,
   getEquipmentCombatBonuses,
@@ -32,11 +31,14 @@ import {
 import {
   advanceClockHours,
   advanceTacticalTurn,
+  createInitialClock,
   enterTacticalTurns,
   exitTacticalTurns,
   formatSecondAgeDate,
   getTimePhase,
 } from './timeSystem';
+
+export const CURRENT_WORLD_SCHEMA_VERSION = 2;
 
 function appendJournal(
   state: WorldState,
@@ -55,24 +57,34 @@ function appendJournal(
 }
 
 export function createInitialWorldState(input: CharacterCreationInput): WorldState {
-  const { player: basePlayer, startingInventory } = buildNewCharacter(input);
-  const player = autoEquipStartingGear(basePlayer, startingInventory);
+  const created = createValidatedCharacter(input);
+  if (!created.ok) {
+    throw new Error(`Cannot initialize world: ${created.errors.join(' ')}`);
+  }
+
+  const { player, startingInventory } = created;
 
   const tiles: Record<string, WorldTile> = {};
   INITIAL_TILES.forEach((t) => {
-    tiles[t.id] = { ...t };
+    tiles[t.id] = {
+      ...t,
+      coord: { ...t.coord },
+      resources: [...t.resources],
+      connectedTileIds: t.connectedTileIds ? [...t.connectedTileIds] : undefined,
+    };
   });
 
-  // Mark starting tile and immediate neighbors as discovered
-  if (tiles[input.startTileId]) {
-    tiles[input.startTileId].discovered = true;
-    tiles[input.startTileId].exploredCount = 1;
-    getNeighborTileIds(input.startTileId).forEach((nId) => {
-      if (tiles[nId]) {
-        tiles[nId].discovered = true;
-      }
-    });
+  if (!tiles[input.startTileId]) {
+    throw new Error(`Invalid starting tile "${input.startTileId}".`);
   }
+
+  tiles[input.startTileId].discovered = true;
+  tiles[input.startTileId].exploredCount = 1;
+  getNeighborTileIds(input.startTileId, tiles).forEach((nId) => {
+    if (tiles[nId]) {
+      tiles[nId].discovered = true;
+    }
+  });
 
   const allegiance = ALLEGIANCES.find((a) => a.id === input.allegianceId);
   const playerFactionStanding: Record<string, number> = {
@@ -97,14 +109,15 @@ export function createInitialWorldState(input: CharacterCreationInput): WorldSta
       (playerFactionStanding[allegiance.factionId] ?? 0) + allegiance.startingReputationOffset;
   }
 
-  const startTile = tiles[input.startTileId] ?? Object.values(tiles)[0];
+  const startTile = tiles[input.startTileId];
   const origin = ORIGINS.find((o) => o.id === input.originId);
   const race = RACES[player.raceId];
+  const initialClock = createInitialClock();
 
   const openingJournal: JournalEntry[] = [
     {
       id: 'jrnl_opening',
-      dateLabel: 'S.A. 3319 · Narvinyë 14 · Morning',
+      dateLabel: formatSecondAgeDate(initialClock.date),
       title: `Chronicle of ${player.name}`,
       body: `In the wake of Númenor’s drowning beneath the Western Sea, ${player.name} (${race.name}, ${origin?.name ?? 'Wanderer'}) sets foot in ${startTile.name}. ${startTile.ambientDescription}`,
       category: 'chronicle',
@@ -112,20 +125,19 @@ export function createInitialWorldState(input: CharacterCreationInput): WorldSta
   ];
 
   return {
-    schemaVersion: 1,
+    schemaVersion: CURRENT_WORLD_SCHEMA_VERSION,
     campaignId: `camp_${Date.now()}`,
     createdAtIso: new Date().toISOString(),
-    clock: {
-      date: { year: 3319, monthIndex: 0, day: 14, hour: 9 },
-      totalHoursElapsed: 0,
-      mode: 'strategic',
-      turnState: null,
-      weather: 'Coastal Mist',
-    },
+    clock: initialClock,
     player,
     playerTileId: startTile.id,
-    inSettlement: Boolean(startTile.settlementId && player.raceId !== 'orc') ||
-      Boolean(startTile.settlementId && startTile.controllingFactionId === 'faction_mordor' && player.raceId === 'orc'),
+    inSettlement:
+      Boolean(startTile.settlementId && player.raceId !== 'orc') ||
+      Boolean(
+        startTile.settlementId &&
+          startTile.controllingFactionId === 'faction_mordor' &&
+          player.raceId === 'orc'
+      ),
     inventory: startingInventory,
     tiles,
     settlements: structuredClone(INITIAL_SETTLEMENTS),
@@ -150,11 +162,18 @@ export function createInitialWorldState(input: CharacterCreationInput): WorldSta
   };
 }
 
-function advanceTimeAndWorld(state: WorldState, hours: number): WorldState {
-  const { nextClock, daysPassed, yearsPassed } = advanceClockHours(state.clock, hours);
+export function advanceTimeAndWorld(state: WorldState, hours: number): WorldState {
+  const { nextClock, daysPassed, yearsPassed, appliedHours, valid } = advanceClockHours(
+    state.clock,
+    hours
+  );
+
+  if (!valid || appliedHours <= 0) {
+    return state;
+  }
+
   const { updatedPlayer, agingNote } = applyYearsPassedToCharacter(state.player, yearsPassed);
 
-  // Ration deduction if days passed during travel/exploration
   let nextVitals = { ...updatedPlayer.vitals };
   if (daysPassed > 0) {
     const rationLoss = Math.min(nextVitals.rations, daysPassed);
@@ -178,14 +197,15 @@ function advanceTimeAndWorld(state: WorldState, hours: number): WorldState {
     nextState.journal = appendJournal(nextState, 'Passing of Years', agingNote, 'chronicle');
   }
 
-  nextState = simulateWorldTimePassage(nextState, hours, daysPassed);
+  nextState = simulateWorldTimePassage(nextState, appliedHours, daysPassed);
   return nextState;
 }
 
 function rollWildernessEncounter(state: WorldState, tile: WorldTile): ActiveEncounter | null {
   const roll = Math.random();
-  // Check if a hostile or friendly army is on this tile
-  const armiesHere = Object.values(state.armies).filter((a) => a.tileId === tile.id);
+  const armiesHere = Object.values(state.armies).filter(
+    (a) => a.tileId === tile.id && a.totalStrength > 0
+  );
   const standing = tile.controllingFactionId
     ? state.playerFactionStanding[tile.controllingFactionId] ?? 0
     : 0;
@@ -193,6 +213,7 @@ function rollWildernessEncounter(state: WorldState, tile: WorldTile): ActiveEnco
   if (armiesHere.length > 0 && roll < 0.55) {
     const army = armiesHere[0];
     const faction = state.factions[army.factionId];
+    if (!faction) return null;
     const armyStanding = state.playerFactionStanding[army.factionId] ?? 0;
 
     if (armyStanding < -15) {
@@ -234,7 +255,6 @@ function rollWildernessEncounter(state: WorldState, tile: WorldTile): ActiveEnco
     };
   }
 
-  // Merchant caravan
   if (roll < 0.34) {
     const stockPool =
       tile.regionId === 'lindon' || tile.regionId === 'eriador'
@@ -259,7 +279,6 @@ function rollWildernessEncounter(state: WorldState, tile: WorldTile): ActiveEnco
     };
   }
 
-  // Hostile raiders
   if (roll < 0.34 + tile.dangerLevel * 0.055) {
     const isOrcTerritory = tile.regionId === 'mordor_marches' || standing >= 0;
     const enemyTitle =
@@ -288,7 +307,6 @@ function rollWildernessEncounter(state: WorldState, tile: WorldTile): ActiveEnco
     };
   }
 
-  // Peaceful travelers
   if (roll < 0.8) {
     return {
       id: `enc_travelers_${Date.now()}`,
@@ -302,7 +320,7 @@ function rollWildernessEncounter(state: WorldState, tile: WorldTile): ActiveEnco
       opponentMorale: 14,
       resolved: false,
       choices: [
-        { id: 'parley', label: 'Share fire and hear their tale', detail: 'Restores +2 morale and reveals regional news.' },
+        { id: 'parley', label: 'Share fire and hear their tale', detail: 'Restores +3 morale and reveals regional news.' },
         { id: 'leave', label: 'Nod in passing and continue', detail: 'Keep your own counsel.' },
       ],
     };
@@ -313,27 +331,31 @@ function rollWildernessEncounter(state: WorldState, tile: WorldTile): ActiveEnco
 
 export function travelToTile(state: WorldState, targetTileId: string): WorldState {
   if (state.activeEncounter) return state;
-  const routes = getAvailableRoutes(state.tiles, state.playerTileId);
+  if (!state.tiles[state.playerTileId] || !state.tiles[targetTileId]) return state;
+
+  const routes = getAvailableRoutes(state.tiles, state.playerTileId, state.clock.weather);
   const chosenRoute = routes.find((r) => r.targetTileId === targetTileId);
   if (!chosenRoute) return state;
 
   const weight = calculateCarryWeight(state.inventory);
   const cap = calculateCarryCapacity(state.player);
   const encumberedPenalty = weight > cap ? 1.35 : 1.0;
-  const hours = Math.round(chosenRoute.travelHours * encumberedPenalty);
+  const hours = Math.max(1, Math.round(chosenRoute.travelHours * encumberedPenalty));
 
   const nextTiles = { ...state.tiles };
   const targetTile = { ...nextTiles[targetTileId], discovered: true };
   nextTiles[targetTileId] = targetTile;
 
-  // Reveal neighbors of the newly reached tile
-  getNeighborTileIds(targetTileId).forEach((nId) => {
+  getNeighborTileIds(targetTileId, nextTiles).forEach((nId) => {
     if (nextTiles[nId] && !nextTiles[nId].discovered) {
       nextTiles[nId] = { ...nextTiles[nId], discovered: true };
     }
   });
 
-  const staminaCost = Math.max(2, Math.round(hours / 3) - (state.player.raceId === 'elf' ? 1 : 0));
+  const staminaCost = Math.max(
+    2,
+    Math.round(hours / 3) - (state.player.raceId === 'elf' ? 1 : 0)
+  );
   let nextState: WorldState = {
     ...state,
     tiles: nextTiles,
@@ -351,7 +373,12 @@ export function travelToTile(state: WorldState, targetTileId: string): WorldStat
   nextState = advanceTimeAndWorld(nextState, hours);
 
   const travelSummary = `Traveled ${chosenRoute.relativeDirection.toLowerCase()} for ${hours} hours to reach ${targetTile.name} (${targetTile.regionName}). ${targetTile.ambientDescription}`;
-  nextState.journal = appendJournal(nextState, `Arrival at ${targetTile.name}`, travelSummary, 'travel');
+  nextState.journal = appendJournal(
+    nextState,
+    `Arrival at ${targetTile.name}`,
+    travelSummary,
+    'travel'
+  );
 
   const encounter = rollWildernessEncounter(nextState, targetTile);
   if (encounter) {
@@ -448,7 +475,7 @@ export function investigateLandmark(state: WorldState): WorldState {
   if (state.activeEncounter) return state;
   const tile = state.tiles[state.playerTileId];
   const landmark = tile?.landmarkId ? state.landmarks[tile.landmarkId] : null;
-  if (!landmark) return state;
+  if (!tile || !landmark) return state;
 
   let nextState = advanceTimeAndWorld(state, 3);
   const alreadySearched = landmark.searched;
@@ -495,8 +522,11 @@ export function investigateLandmark(state: WorldState): WorldState {
 
 export function campAndRest(state: WorldState, hours = 8): WorldState {
   if (state.activeEncounter) return state;
+  if (!Number.isFinite(hours) || hours <= 0) return state;
   const tile = state.tiles[state.playerTileId];
-  const inSafeHaven = state.inSettlement && tile.settlementId;
+  if (!tile) return state;
+
+  const inSafeHaven = Boolean(state.inSettlement && tile.settlementId && state.settlements[tile.settlementId]);
 
   let nextState = advanceTimeAndWorld(state, hours);
   const healthGain = inSafeHaven ? 10 : 6;
@@ -536,7 +566,7 @@ export function campAndRest(state: WorldState, hours = 8): WorldState {
 
 export function toggleSettlementEntry(state: WorldState, enter: boolean): WorldState {
   const tile = state.tiles[state.playerTileId];
-  if (!tile?.settlementId) return state;
+  if (!tile?.settlementId || !state.settlements[tile.settlementId]) return state;
   const settlement = state.settlements[tile.settlementId];
   const standing = settlement.controllingFactionId
     ? state.playerFactionStanding[settlement.controllingFactionId] ?? 0
@@ -570,9 +600,9 @@ export function toggleSettlementEntry(state: WorldState, enter: boolean): WorldS
 
 export function speakWithNpc(state: WorldState, npcId: string): WorldState {
   const npc = state.npcs[npcId];
-  if (!npc || npc.locationTileId !== state.playerTileId) return state;
+  if (!npc || !npc.alive || npc.locationTileId !== state.playerTileId) return state;
 
-  let nextState = advanceTimeAndWorld(state, 1);
+  const nextState = advanceTimeAndWorld(state, 1);
   nextState.npcs = {
     ...nextState.npcs,
     [npcId]: {
@@ -597,7 +627,7 @@ export function buyItemFromMarket(
   priceMultiplier = 1.0
 ): WorldState {
   const item = ITEMS[itemId];
-  if (!item) return state;
+  if (!item || !Number.isFinite(priceMultiplier) || priceMultiplier <= 0) return state;
   const cost = Math.max(1, Math.round(item.baseValue * priceMultiplier));
   if (state.player.vitals.silver < cost) return state;
 
@@ -633,7 +663,6 @@ export function sellItemToMarket(state: WorldState, itemId: string): WorldState 
     .map((i) => (i.itemId === itemId ? { ...i, quantity: i.quantity - 1 } : i))
     .filter((i) => i.quantity > 0);
 
-  // If currently equipped and none left, unequip
   const stillHas = nextInventory.some((i) => i.itemId === itemId);
   const nextEquipped = { ...state.player.equipped };
   if (!stillHas && item.equipSlot && nextEquipped[item.equipSlot] === itemId) {
@@ -667,7 +696,7 @@ export function resolveEncounterChoice(state: WorldState, choiceId: string): Wor
   const enc = state.activeEncounter;
   if (!enc) return state;
 
-  let nextState = { ...state, clock: advanceTacticalTurn(state.clock) };
+  const nextState = { ...state, clock: advanceTacticalTurn(state.clock) };
   const turnNote = `Turn ${enc.turnCount}`;
 
   if (choiceId === 'leave') {

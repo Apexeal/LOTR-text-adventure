@@ -25,6 +25,7 @@ export const INITIAL_TILES: WorldTile[] = [
     exploredCount: 1,
     settlementId: 'settlement_mithlond',
     landmarkId: 'landmark_tower_hills',
+    connectedTileIds: ['belegost_ruins', 'annuminas', 'bree_settlement'],
     ambientDescription:
       'Pale limestone quays curve into the Gulf of Lhûn beneath drifting sea-mist. Tall ships from the West rest beside Noldor galleys while bells chime softly along the harbor cliffs.',
   },
@@ -45,6 +46,7 @@ export const INITIAL_TILES: WorldTile[] = [
     exploredCount: 0,
     settlementId: 'settlement_thorin_halls_precursor',
     landmarkId: 'landmark_belegost_gates',
+    connectedTileIds: ['grey_havens', 'annuminas'],
     ambientDescription:
       'Cold wind sweeps down granite staircases carved in the First Age. Chimneys vent coal-smoke from Dwarven galleries deep inside the Blue Mountains.',
   },
@@ -65,6 +67,7 @@ export const INITIAL_TILES: WorldTile[] = [
     exploredCount: 0,
     settlementId: 'settlement_annuminas',
     landmarkId: 'landmark_nenuial_quarries',
+    connectedTileIds: ['grey_havens', 'belegost_ruins', 'fornost_heights', 'bree_settlement'],
     ambientDescription:
       'Surveyors and masons in sea-stained cloaks raise white timber scaffolding beside silver waters, laying the foundation stones of a northern seat for Elendil.',
   },
@@ -85,6 +88,7 @@ export const INITIAL_TILES: WorldTile[] = [
     exploredCount: 0,
     settlementId: 'settlement_fornost',
     landmarkId: 'landmark_north_cairns',
+    connectedTileIds: ['annuminas', 'bree_settlement', 'amon_sul_hills'],
     ambientDescription:
       'Long wind-scoured ridges overlook the misty plains of Eriador. Newly raised earthworks crown the southern escarpment where Dúnedain outriders drill.',
   },
@@ -105,6 +109,14 @@ export const INITIAL_TILES: WorldTile[] = [
     exploredCount: 0,
     settlementId: 'settlement_bree',
     landmarkId: 'landmark_barrow_downs_edge',
+    connectedTileIds: [
+      'grey_havens',
+      'annuminas',
+      'fornost_heights',
+      'amon_sul_hills',
+      'eregion_wastes',
+      'tharbad_crossing',
+    ],
     ambientDescription:
       'Where the Great East Road crosses the North-South Greenway, sturdy stone-and-timber inns welcome Dwarven mule-trains, Northmen farmers, and hooded travelers.',
   },
@@ -125,6 +137,7 @@ export const INITIAL_TILES: WorldTile[] = [
     exploredCount: 0,
     settlementId: null,
     landmarkId: 'landmark_amon_sul',
+    connectedTileIds: ['fornost_heights', 'bree_settlement', 'imladris', 'eregion_wastes'],
     ambientDescription:
       'A stark crown of grey stone rises above dry moorland, commanding sightlines across fifty leagues of Eriador. Smoke from patrol fires curls near the summit.',
   },
@@ -145,6 +158,7 @@ export const INITIAL_TILES: WorldTile[] = [
     exploredCount: 0,
     settlementId: 'settlement_imladris',
     landmarkId: 'landmark_bruinen_ford',
+    connectedTileIds: ['amon_sul_hills', 'eregion_wastes', 'khazad_dum'],
     ambientDescription:
       'Beyond steep pine gorges and the roaring Bruinen lies a quiet sanctuary of terraced halls, silver waterfalls, and unbroken memory.',
   },
@@ -165,6 +179,7 @@ export const INITIAL_TILES: WorldTile[] = [
     exploredCount: 0,
     settlementId: null,
     landmarkId: 'landmark_ost_in_edhil',
+    connectedTileIds: ['bree_settlement', 'amon_sul_hills', 'imladris', 'khazad_dum', 'tharbad_crossing'],
     ambientDescription:
       'Holly trees grow wild amidst toppled white columns and blackened smithy walls. Ravens circle over Ost-in-Edhil, silent since Sauron’s first war.',
   },
@@ -185,6 +200,7 @@ export const INITIAL_TILES: WorldTile[] = [
     exploredCount: 0,
     settlementId: 'settlement_khazad_dum',
     landmarkId: 'landmark_mirrormere',
+    connectedTileIds: ['imladris', 'eregion_wastes', 'lorien_borders'],
     ambientDescription:
       'Twin mountain peaks tower over Mirrormere’s dark glass. Beneath the stone arches, Khazad-dûm’s great forges beat day and night without ceasing.',
   },
@@ -205,6 +221,7 @@ export const INITIAL_TILES: WorldTile[] = [
     exploredCount: 0,
     settlementId: 'settlement_caras_galadhon',
     landmarkId: 'landmark_nimrodel_stream',
+    connectedTileIds: ['khazad_dum', 'dagorlad_plain', 'osgiliath_ford'],
     ambientDescription:
       'Immense silver-barked trees glow faintly with golden leaves along the Celebrant. Silvan bowmen watch silently from high flet-platforms.',
   },
@@ -225,6 +242,7 @@ export const INITIAL_TILES: WorldTile[] = [
     exploredCount: 0,
     settlementId: 'settlement_tharbad',
     landmarkId: 'landmark_gwathlo_causeway',
+    connectedTileIds: ['bree_settlement', 'eregion_wastes', 'osgiliath_ford', 'pelargir'],
     ambientDescription:
       'Broad stone causeways span reed-choked marshes where river-barges unload timber for southern shipwrights. Mist clings low above the Greyflood.',
   },
@@ -245,6 +263,7 @@ export const INITIAL_TILES: WorldTile[] = [
     exploredCount: 0,
     settlementId: 'settlement_osgiliath',
     landmarkId: 'landmark_dome_of_stars',
+    connectedTileIds: ['tharbad_crossing', 'lorien_borders', 'pelargir', 'dagorlad_plain', 'udun_gates'],
     ambientDescription:
       'White marble piers rise across the rushing Anduin as Anárion and Isildur raise the great Citadel of the Stars against the shadow across the river.',
   },
@@ -265,6 +284,7 @@ export const INITIAL_TILES: WorldTile[] = [
     exploredCount: 0,
     settlementId: 'settlement_pelargir',
     landmarkId: 'landmark_ethir_beacons',
+    connectedTileIds: ['tharbad_crossing', 'osgiliath_ford', 'umbar_coast'],
     ambientDescription:
       'Ancient Númenórean docks bristle with masts and ropewalks. Exile fleets guard the mouths of Anduin against southern corsair sails.',
   },
@@ -285,6 +305,7 @@ export const INITIAL_TILES: WorldTile[] = [
     exploredCount: 0,
     settlementId: 'settlement_umbar',
     landmarkId: 'landmark_pillars_of_harad',
+    connectedTileIds: ['pelargir'],
     ambientDescription:
       'Black-sailed galleys ride a deep rocky roadstead beneath dark basalt sea-walls. Lords loyal to the drowned King-Men hold court in bitter defiance of the Faithful.',
   },
@@ -305,6 +326,7 @@ export const INITIAL_TILES: WorldTile[] = [
     exploredCount: 0,
     settlementId: null,
     landmarkId: 'landmark_dead_marshes_verge',
+    connectedTileIds: ['lorien_borders', 'osgiliath_ford', 'udun_gates'],
     ambientDescription:
       'Treeless gravel flats stretch toward grim obsidian peaks. Ash drifts on the east wind, and scouting horns echo dimly across the horizon.',
   },
@@ -325,6 +347,7 @@ export const INITIAL_TILES: WorldTile[] = [
     exploredCount: 0,
     settlementId: 'settlement_morannon',
     landmarkId: 'landmark_black_gate_bastions',
+    connectedTileIds: ['dagorlad_plain', 'osgiliath_ford', 'barad_dur_marches'],
     ambientDescription:
       'Iron-clad ramparts seal the northern cleft of the Ash Mountains. Torch-lit muster yards churn with Orc-hosts and soot-darkened siege smithies.',
   },
@@ -345,6 +368,7 @@ export const INITIAL_TILES: WorldTile[] = [
     exploredCount: 0,
     settlementId: 'settlement_barad_dur',
     landmarkId: 'landmark_orodruin_slopes',
+    connectedTileIds: ['udun_gates'],
     ambientDescription:
       'Beneath a bruised sky lit by Mount Doom’s distant furnace-glow, endless iron-shod roads feed the rising foundations of the Dark Tower.',
   },

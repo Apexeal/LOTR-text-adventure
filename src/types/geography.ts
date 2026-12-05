@@ -77,6 +77,7 @@ export interface WorldTile {
   exploredCount: number;
   settlementId: string | null;
   landmarkId: string | null;
+  connectedTileIds?: string[];
   ambientDescription: string;
 }
 

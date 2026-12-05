@@ -40,7 +40,7 @@ export const ExplorationWorkspace: React.FC<ExplorationWorkspaceProps> = ({
     ? world.factions[currentTile.controllingFactionId]
     : null;
 
-  const routes = getAvailableRoutes(world.tiles, world.playerTileId);
+  const routes = getAvailableRoutes(world.tiles, world.playerTileId, world.clock.weather);
   const npcsHere = Object.values(world.npcs).filter(
     (npc) => npc.alive && npc.locationTileId === currentTile.id
   );

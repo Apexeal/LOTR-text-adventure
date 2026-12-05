@@ -29,10 +29,11 @@ import {
 import {
   autosaveWorld,
   deleteSaveSlot,
-  importWorldFromJson,
+  importWorldFromJsonDetailed,
   listSaveSlots,
-  loadLatestWorld,
-  loadWorldFromSlot,
+  loadLatestWorldDetailed,
+  loadWorldFromSlotDetailed,
+  LoadWorldResult,
   saveWorldToSlot,
 } from './systems/saveLoadSystem';
 import { EquipSlot } from './types/inventory';
@@ -46,6 +47,7 @@ export default function App() {
   const [world, setWorld] = useState<WorldState | null>(null);
   const [saveSlots, setSaveSlots] = useState<SaveSlotMetadata[]>(() => listSaveSlots());
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
+  const [titleLoadError, setTitleLoadError] = useState<string | null>(null);
 
   const refreshSlots = () => setSaveSlots(listSaveSlots());
 
@@ -68,38 +70,47 @@ export default function App() {
     const initial = createInitialWorldState(input);
     autosaveWorld(initial);
     setWorld(initial);
+    setTitleLoadError(null);
     refreshSlots();
     setActivePanel('journal');
     setScreen('playing');
   };
 
-  const handleLoadSlot = (slotId: string) => {
-    const loaded = loadWorldFromSlot(slotId);
-    if (loaded) {
-      setWorld(loaded);
+  const handleLoadSlot = (slotId: string): LoadWorldResult => {
+    const res = loadWorldFromSlotDetailed(slotId);
+    if (res.ok) {
+      setWorld(res.world);
+      setTitleLoadError(null);
       setActivePanel('journal');
       setScreen('playing');
+    } else {
+      setTitleLoadError(res.error);
     }
+    return res;
   };
 
   const handleContinueLatest = () => {
-    const loaded = loadLatestWorld();
-    if (loaded) {
-      setWorld(loaded);
+    const res = loadLatestWorldDetailed();
+    if (res.ok) {
+      setWorld(res.world);
+      setTitleLoadError(null);
       setActivePanel('journal');
       setScreen('playing');
+    } else {
+      setTitleLoadError(res.error);
     }
   };
 
-  const handleImportJson = (jsonText: string): boolean => {
-    const imported = importWorldFromJson(jsonText);
-    if (!imported) return false;
-    autosaveWorld(imported);
-    setWorld(imported);
+  const handleImportJson = (jsonText: string): LoadWorldResult => {
+    const res = importWorldFromJsonDetailed(jsonText);
+    if (!res.ok) return res;
+    autosaveWorld(res.world);
+    setWorld(res.world);
+    setTitleLoadError(null);
     refreshSlots();
     setActivePanel('journal');
     setScreen('playing');
-    return true;
+    return res;
   };
 
   const handleQuickSave = () => {
@@ -114,7 +125,11 @@ export default function App() {
     return (
       <TitleScreen
         existingSaves={saveSlots}
-        onStartNew={() => setScreen('character_creation')}
+        loadError={titleLoadError}
+        onStartNew={() => {
+          setTitleLoadError(null);
+          setScreen('character_creation');
+        }}
         onContinueLatest={handleContinueLatest}
         onLoadSlot={handleLoadSlot}
         onImportJson={handleImportJson}
@@ -135,7 +150,11 @@ export default function App() {
     return (
       <TitleScreen
         existingSaves={saveSlots}
-        onStartNew={() => setScreen('character_creation')}
+        loadError={titleLoadError}
+        onStartNew={() => {
+          setTitleLoadError(null);
+          setScreen('character_creation');
+        }}
         onContinueLatest={handleContinueLatest}
         onLoadSlot={handleLoadSlot}
         onImportJson={handleImportJson}
